@@ -1,10 +1,10 @@
 {
-  "versao": "2026-12-29.2",
-  "roteiro": "[ilustracao:carro chave=1 dur=3.0] Carro por *assinatura*? Uma mensalidade e pronto.\n\n[ilustracao:cards labels=\"Manutenção|Seguro|Documentação\" icons=\"chave|escudo|documento\" selo=INCLUSO dur=3.0] Ela já inclui *manutenção*, *seguro* e *documentação*.\n\n[ilustracao:balanca esq=\"Financiamento\" drt=\"Assinatura\" lado=direita forca=0.9 boletos=esq xis=esq dur=3.0] Sem entrada, sem burocracia. E sem *financiamento* pesando no bolso.\n\n[ilustracao:troca rotulo=REVENDA dur=3.0] Na *Carrera Signature*, você troca de carro sem pensar em *revenda*.\n\n[ilustracao:logo texto=\"Carrera Signature\" seta=1 fundo=gradiente dur=3.0] Simule *agora*.",
+  "versao": "2026-12-29.3",
+  "roteiro": "[ilustracao:carro chave=1 dur=2.6] Carro por *assinatura*? Uma mensalidade e pronto.\n\n[ilustracao:cards labels=\"Manutenção|Seguro|Documentação\" icons=\"chave|escudo|documento\" selo=INCLUSO dur=3.0] Ela já inclui *manutenção*, *seguro* e *documentação*.\n\n[ilustracao:balanca esq=\"Financiamento\" drt=\"Assinatura\" lado=direita forca=0.9 boletos=esq xis=esq dur=3.2] Sem entrada, sem burocracia. E sem *financiamento* pesando no bolso.\n\n[ilustracao:troca rotulo=REVENDA marca=\"Carrera Signature\" dur=3.2] Na *Carrera Signature*, você troca de carro sem pensar em *revenda*.\n\n[ilustracao:logo texto=\"Carrera Signature\" seta=1 fundo=gradiente dur=3.0] Simule *agora*.",
   "formato": "9x16",
   "estilo": "auto",
   "transicao": "auto",
-  "ritmo": 1.25,
+  "ritmo": 1.5,
   "slug": "assinatura-signature",
   "cores": { "fundo": "#0B0B10", "texto": "#FFFFFF", "destaque": "#FFC24B" },
   "bg": { "modo": "preencher", "escurecer": 0.35 }

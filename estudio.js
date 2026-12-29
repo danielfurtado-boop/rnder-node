@@ -585,8 +585,8 @@ function ilCarro(g, p, t, cores){
 
   var wp = easeOutCubic(clamp01((t - 0.3) / 0.35));
   if (wp > 0){
-    g.setLineDash([420]);
-    g.lineDashOffset = 420 * (1 - wp);
+    g.setLineDash([700]);
+    g.lineDashOffset = 700 * (1 - wp);
     g.beginPath(); g.arc(-235, 130, 84, 0, Math.PI * 2); g.stroke();
     g.beginPath(); g.arc(250, 130, 84, 0, Math.PI * 2); g.stroke();
   }
