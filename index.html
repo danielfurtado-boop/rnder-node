@@ -14,11 +14,15 @@
   main { display:grid; grid-template-columns: 400px 1fr; min-height: calc(100vh - 56px); }
   @media (max-width: 980px) { main { grid-template-columns:1fr; } }
   #editor { border-right:1px solid var(--line); padding:16px; overflow:auto; max-height: calc(100vh - 56px); }
-  @media (max-width: 980px) { #editor { max-height:none; border-bottom:1px solid var(--line); } }
+  @media (max-width: 980px) { #editor { max-height:none; border-right:0; border-bottom:1px solid var(--line); } }
   .palco { padding:16px; display:flex; flex-direction:column; gap:12px; }
   label { display:block; font-size:12px; color:var(--dim); margin:10px 0 4px; }
-  textarea, select, input { width:100%; background:#0f0f16; border:1px solid var(--line); color:var(--txt); border-radius:8px; padding:8px 10px; font:inherit; font-size:14px; }
-  textarea { min-height:250px; resize:vertical; line-height:1.55; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:13px; }
+  textarea, select, input[type=text], input[type=range] { width:100%; background:#0f0f16; border:1px solid var(--line); color:var(--txt); border-radius:8px; padding:8px 10px; font:inherit; font-size:14px; }
+  input[type=range] { padding:0; }
+  textarea { min-height:230px; resize:vertical; line-height:1.55; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:13px; }
+  input[type=color] { width:100%; height:36px; padding:2px; background:#0f0f16; border:1px solid var(--line); border-radius:8px; }
+  input[type=file] { width:100%; font-size:12px; color:var(--dim); }
+  .cores { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; }
   button { background:#1d1d29; color:var(--txt); border:1px solid var(--line); border-radius:8px; padding:8px 12px; font:inherit; font-size:13px; cursor:pointer; }
   button:hover { border-color:#3a3a4d; }
   button.primary { background:var(--accent); border-color:var(--accent); color:#1a1a1a; font-weight:700; }
@@ -34,15 +38,18 @@
 <body>
 <header>
   <h1>rnder-node · estúdio dinâmico</h1>
-  <span class="sub">escreva o texto, marque as palavras, veja a animação e exporte o vídeo.</span>
+  <span class="sub">texto animado, ilustrações, transições e cores — tudo no navegador.</span>
 </header>
 <main>
   <section id="editor">
     <label for="roteiro">Roteiro</label>
     <textarea id="roteiro" spellcheck="false"></textarea>
-    <p class="dica">Cada bloco separado por uma <b>linha em branco</b> vira uma cena.<br />
-    Coloque <code>*asteriscos*</code> na palavra que deve ganhar destaque.<br />
-    Para fixar o estilo de uma cena, comece o bloco com <code>[pop]</code>, <code>[rise]</code>, <code>[type]</code>, <code>[focus]</code> ou <code>[marker]</code>.</p>
+    <p class="dica">
+      Linha em branco separa cenas. <code>*asteriscos*</code> destacam a palavra.<br />
+      <code>[pop]</code> <code>[rise]</code> <code>[type]</code> <code>[focus]</code> <code>[marker]</code> fixam o estilo da cena.<br />
+      Ilustração: <code>[ilustracao:balanca lado=direita forca=0.85 esq="Assinatura" drt="Financiamento"] texto opcional</code><br />
+      Tipos: <code>balanca</code>, <code>barras</code> (valores=28,54,81 destaque=3 labels=a|b|c), <code>seta</code> (direcao=sobe valor="+18%"), <code>rosca</code> (valor=72 label="da meta"), <code>selo</code> (tipo=check|xis).
+    </p>
 
     <label for="formato">Formato</label>
     <select id="formato">
@@ -50,7 +57,7 @@
       <option value="9x16">9:16 — vertical</option>
     </select>
 
-    <label for="estilo">Animação</label>
+    <label for="estilo">Animação do texto</label>
     <select id="estilo">
       <option value="auto">Automática — alterna entre estilos</option>
       <option value="pop">Pop</option>
@@ -60,8 +67,41 @@
       <option value="marker">Marca-texto</option>
     </select>
 
+    <label for="transicao">Transição entre cenas</label>
+    <select id="transicao">
+      <option value="auto">Automática — alterna entre transições</option>
+      <option value="corte">Corte seco</option>
+      <option value="fade">Dissolver</option>
+      <option value="slide">Deslizar</option>
+      <option value="sobe">Subir</option>
+      <option value="zoom">Zoom</option>
+      <option value="cortina">Cortina</option>
+    </select>
+
     <label for="ritmo">Ritmo da fala</label>
     <input id="ritmo" type="range" min="0.7" max="1.6" step="0.05" />
+
+    <label>Cores</label>
+    <div class="cores">
+      <div><label for="cFundo">Fundo</label><input id="cFundo" type="color" /></div>
+      <div><label for="cTexto">Texto</label><input id="cTexto" type="color" /></div>
+      <div><label for="cDestaque">Destaque</label><input id="cDestaque" type="color" /></div>
+    </div>
+
+    <label for="bgFile">Imagem de fundo</label>
+    <input id="bgFile" type="file" accept="image/*" />
+
+    <label for="bgModo">Ajuste da imagem</label>
+    <select id="bgModo">
+      <option value="preencher">Preencher</option>
+      <option value="altura">Ajustar à altura</option>
+      <option value="largura">Ajustar à largura</option>
+      <option value="centralizar">Centralizar</option>
+    </select>
+
+    <label for="bgEsc">Escurecer o fundo</label>
+    <input id="bgEsc" type="range" min="0" max="0.9" step="0.05" />
+    <div class="bar" style="margin-top:8px"><button id="btnBgOff" class="ghost">Remover imagem</button></div>
 
     <label for="slug">Nome do arquivo</label>
     <input id="slug" type="text" />
@@ -77,376 +117,9 @@
       <button id="btnExport" class="primary">Exportar vídeo</button>
       <span id="status" class="status"></span>
     </div>
-    <p class="status">O tempo de cada palavra é calculado pelo tamanho dela, então a animação segue um ritmo de fala. Quando você narrar, ajuste o ritmo para casar com a sua voz. A exportação grava em tempo real.</p>
+    <p class="status">A exportação grava em tempo real. O formato sai em MP4 quando o navegador permite; se não, em WebM.</p>
   </section>
 </main>
-<script>
-(function(){
-  'use strict';
-
-  var FONT = "Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif";
-  var FORMATOS = {
-    '16x9': { w: 1920, h: 1080, maxLinhas: 3, maxW: 1500, sizeMax: 190, sizeMin: 46 },
-    '9x16': { w: 1080, h: 1920, maxLinhas: 5, maxW: 900, sizeMax: 132, sizeMin: 40 }
-  };
-  var ESTILOS = ['pop', 'rise', 'type', 'focus', 'marker'];
-
-  var EXEMPLO = [
-    'Você lembra quando a gente ficava esperando a *música favorita* tocar no rádio?',
-    'Era uma questão de *sorte*. O dedo ficava parado em cima do botão, pronto pra gravar.',
-    'Quando a música começava, você *apertava* sem pensar duas vezes.',
-    '[marker] E adivinha o que acontecia? *Bem no finalzinho* o locutor começava a falar.'
-  ].join('\n\n');
-
-  var state = { roteiro: EXEMPLO, formato: '16x9', estilo: 'auto', ritmo: 1, slug: 'meu-video' };
-  try {
-    var salvo = JSON.parse(localStorage.getItem('rnder-dinamico'));
-    if (salvo && salvo.roteiro) state = Object.assign(state, salvo);
-  } catch (e) {}
-
-  var canvas = document.getElementById('tela');
-  var ctx = canvas.getContext('2d');
-  var playing = false, exportando = false, t0 = 0, currentT = 0;
-
-  function salvar(){ try { localStorage.setItem('rnder-dinamico', JSON.stringify(state)); } catch (e) {} }
-  function setStatus(s){ document.getElementById('status').textContent = s; }
-  function clamp01(p){ return p < 0 ? 0 : p > 1 ? 1 : p; }
-  function easeOutCubic(p){ return 1 - Math.pow(1 - p, 3); }
-  function easeOutBack(p){ var c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2); }
-
-  function parseRoteiro(texto){
-    return texto.split(/\n\s*\n/).map(function(b){ return b.trim(); }).filter(Boolean).map(function(bloco){
-      var estilo = null;
-      var mEstilo = bloco.match(/^\[(\w+)\]\s*/);
-      if (mEstilo && ESTILOS.indexOf(mEstilo[1]) >= 0){ estilo = mEstilo[1]; bloco = bloco.slice(mEstilo[0].length); }
-      var words = bloco.split(/\s+/).filter(Boolean).map(function(raw){
-        var kw = false, t = raw;
-        var m = raw.match(/^\*([^*]+)\*([.,;:!?…)\]]*)$/);
-        if (m) { kw = true; t = m[1] + (m[2] || ''); }
-        else if (raw.length > 2 && raw.charAt(0) === '*' && raw.charAt(raw.length - 1) === '*') { kw = true; t = raw.replace(/\*/g, ''); }
-        return { text: t, kw: kw };
-      });
-      return { words: words, estilo: estilo };
-    });
-  }
-
-  function montar(){
-    var blocos = parseRoteiro(state.roteiro);
-    var cenas = [], t = 0;
-    blocos.forEach(function(b){
-      var lt = 0;
-      b.words.forEach(function(w){
-        var dur = (0.15 + w.text.length * 0.055) / state.ritmo;
-        w.aparece = lt;
-        lt += dur;
-      });
-      var duracao = Math.max(lt + 0.55, 0.9);
-      cenas.push({ words: b.words, inicio: t, duracao: duracao, estilo: b.estilo });
-      t += duracao;
-    });
-    return { cenas: cenas, total: Math.round(t * 1000) / 1000 };
-  }
-
-  var cacheLayout = {};
-  function getLayout(cena, fmtKey){
-    var key = fmtKey + '|' + cena.words.map(function(w){ return (w.kw ? '*' : '') + w.text; }).join(' ');
-    if (cacheLayout[key]) return cacheLayout[key];
-    var fmt = FORMATOS[fmtKey];
-    var size = fmt.sizeMax, out = null;
-    while (size >= fmt.sizeMin){
-      out = tryLayout(cena, size, fmt);
-      if (out.lines.length <= fmt.maxLinhas && out.maxLineW <= fmt.maxW) break;
-      size -= 6;
-    }
-    cacheLayout[key] = out;
-    return out;
-  }
-
-  function tryLayout(cena, size, fmt){
-    ctx.font = '800 ' + size + 'px ' + FONT;
-    var space = ctx.measureText(' ').width;
-    var lines = [], line = [], lineW = 0, maxLineW = 0;
-    cena.words.forEach(function(w){
-      var ww = ctx.measureText(w.text).width;
-      var add = line.length ? space + ww : ww;
-      if (line.length && lineW + add > fmt.maxW){
-        lines.push({ tokens: line, w: lineW });
-        line = [{ t: w, ww: ww, x: 0 }];
-        lineW = ww;
-      } else {
-        line.push({ t: w, ww: ww, x: lineW + (line.length ? space : 0) });
-        lineW += add;
-      }
-    });
-    if (line.length) lines.push({ tokens: line, w: lineW });
-    lines.forEach(function(l){ if (l.w > maxLineW) maxLineW = l.w; });
-    return { size: size, lines: lines, lh: size * 1.16, h: lines.length * size * 1.16, maxLineW: maxLineW };
-  }
-
-  function roundRect(x, y, w, h, r){
-    r = Math.min(r, Math.abs(w) / 2, h / 2);
-    ctx.beginPath();
-    ctx.moveTo(x + r, y);
-    ctx.arcTo(x + w, y, x + w, y + h, r);
-    ctx.arcTo(x + w, y + h, x, y + h, r);
-    ctx.arcTo(x, y + h, x, y, r);
-    ctx.arcTo(x, y, x + w, y, r);
-    ctx.closePath();
-  }
-
-  function desenharCena(cena, t, lay, W, H, estilo){
-    if (t < 0) return;
-    var size = lay.size;
-    var y0 = H / 2 - lay.h / 2;
-    var tokens = [];
-    lay.lines.forEach(function(l, li){
-      var x0 = (W - l.w) / 2;
-      var y = y0 + li * lay.lh + size * 0.82;
-      l.tokens.forEach(function(tok){
-        tokens.push({ w: tok.t, x: x0 + tok.x, y: y, ww: tok.ww });
-      });
-    });
-
-    var ATIVO = '#FFC24B', BRANCO = '#FFFFFF', APAGADO = 'rgba(255,255,255,0.16)';
-
-    if (estilo === 'focus'){
-      var cur = -1;
-      for (var i = 0; i < tokens.length; i++){ if (tokens[i].w.aparece <= t) cur = i; }
-      ctx.font = '800 ' + size + 'px ' + FONT;
-      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-      tokens.forEach(function(tk, i){
-        var w = tk.w, falado = i <= cur;
-        ctx.fillStyle = w.kw ? (falado ? ATIVO : 'rgba(255,194,75,0.28)') : (falado ? BRANCO : APAGADO);
-        ctx.fillText(w.text, tk.x, tk.y);
-      });
-      return;
-    }
-
-    if (estilo === 'marker'){
-      var fade = clamp01(t / 0.25);
-      ctx.font = '800 ' + size + 'px ' + FONT;
-      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-      tokens.forEach(function(tk){
-        var w = tk.w;
-        if (!w.kw || t < w.aparece) return;
-        var p = easeOutCubic(clamp01((t - w.aparece) / 0.2));
-        ctx.save();
-        ctx.globalAlpha = fade;
-        ctx.fillStyle = ATIVO;
-        var padX = size * 0.09;
-        roundRect(tk.x - padX, tk.y - size * 0.86, (tk.ww + padX * 2) * p, size * 1.05, size * 0.12);
-        ctx.fill();
-        ctx.restore();
-      });
-      tokens.forEach(function(tk){
-        var w = tk.w;
-        var marcado = w.kw && t >= w.aparece + 0.16;
-        ctx.save();
-        ctx.globalAlpha = fade;
-        ctx.fillStyle = marcado ? '#141414' : BRANCO;
-        ctx.fillText(w.text, tk.x, tk.y);
-        ctx.restore();
-      });
-      return;
-    }
-
-    if (estilo === 'type'){
-      var lastX = 0, lastY = 0, any = false;
-      tokens.forEach(function(tk){
-        var w = tk.w;
-        if (t < w.aparece) return;
-        any = true;
-        ctx.save();
-        ctx.font = '800 ' + size + 'px ' + FONT;
-        ctx.fillStyle = w.kw ? ATIVO : BRANCO;
-        ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-        ctx.fillText(w.text, tk.x, tk.y);
-        ctx.restore();
-        lastX = tk.x + tk.ww; lastY = tk.y;
-      });
-      if (any && Math.floor(t * 2.5) % 2 === 0){
-        ctx.fillStyle = ATIVO;
-        ctx.fillRect(lastX + size * 0.05, lastY - size * 0.78, size * 0.08, size * 0.86);
-      }
-      return;
-    }
-
-    if (estilo === 'rise'){
-      tokens.forEach(function(tk){
-        var w = tk.w;
-        if (t < w.aparece) return;
-        var p = clamp01((t - w.aparece) / 0.26);
-        var e = easeOutCubic(p);
-        ctx.save();
-        ctx.globalAlpha = p;
-        ctx.font = '800 ' + size + 'px ' + FONT;
-        ctx.fillStyle = w.kw ? ATIVO : BRANCO;
-        ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-        ctx.fillText(w.text, tk.x, tk.y + (1 - e) * size * 0.55);
-        ctx.restore();
-      });
-      return;
-    }
-
-    // padrao: pop
-    tokens.forEach(function(tk){
-      var w = tk.w;
-      if (t < w.aparece) return;
-      var p = clamp01((t - w.aparece) / 0.2);
-      var e = easeOutBack(p);
-      var scale = 0.72 + 0.28 * e;
-      if (w.kw) scale *= 1 + 0.06 * Math.sin(clamp01(p) * Math.PI);
-      var cx = tk.x + tk.ww / 2, cy = tk.y - size * 0.3;
-      ctx.save();
-      ctx.globalAlpha = clamp01(p * 2.2);
-      ctx.translate(cx, cy);
-      ctx.scale(scale, scale);
-      ctx.translate(-cx, -cy);
-      ctx.font = '800 ' + size + 'px ' + FONT;
-      ctx.fillStyle = w.kw ? ATIVO : BRANCO;
-      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-      ctx.fillText(w.text, tk.x, tk.y);
-      ctx.restore();
-    });
-  }
-
-  function desenharQuadro(m, t){
-    var fmt = FORMATOS[state.formato];
-    var W = fmt.w, H = fmt.h;
-    ctx.fillStyle = '#0E0E12';
-    ctx.fillRect(0, 0, W, H);
-    if (!m.cenas.length) return;
-    var idx = m.cenas.length - 1;
-    for (var i = 0; i < m.cenas.length; i++){
-      if (t >= m.cenas[i].inicio && t < m.cenas[i].inicio + m.cenas[i].duracao){ idx = i; break; }
-    }
-    var cena = m.cenas[idx];
-    var local = t - cena.inicio;
-    var lay = getLayout(cena, state.formato);
-    var estilo = cena.estilo || (state.estilo === 'auto' ? ESTILOS[idx % ESTILOS.length] : state.estilo);
-    desenharCena(cena, local, lay, W, H, estilo);
-  }
-
-  function desenhar(){
-    var m = montar();
-    var maxT = Math.max(0, m.total - 0.001);
-    desenharQuadro(m, Math.min(currentT, maxT));
-  }
-
-  function aplicarFormato(){
-    var fmt = FORMATOS[state.formato];
-    canvas.width = fmt.w;
-    canvas.height = fmt.h;
-    desenhar();
-  }
-
-  function loop(){
-    if (!playing) return;
-    var m = montar();
-    var t = (performance.now() - t0) / 1000;
-    if (t >= m.total){ t0 = performance.now(); t = 0; }
-    currentT = t;
-    desenharQuadro(m, t);
-    requestAnimationFrame(loop);
-  }
-
-  function play(){
-    if (playing || exportando) return;
-    playing = true;
-    t0 = performance.now() - currentT * 1000;
-    document.getElementById('btnPlay').textContent = 'Pausar';
-    requestAnimationFrame(loop);
-  }
-
-  function pause(){
-    playing = false;
-    document.getElementById('btnPlay').textContent = 'Tocar';
-  }
-
-  function pickMime(){
-    var cands = ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
-    for (var i = 0; i < cands.length; i++){
-      if (window.MediaRecorder && MediaRecorder.isTypeSupported(cands[i])) return cands[i];
-    }
-    return '';
-  }
-
-  function exportar(){
-    if (exportando) return;
-    pause();
-    var m = montar();
-    if (!m.cenas.length){ setStatus('Escreva um roteiro primeiro.'); return; }
-    var fmt = FORMATOS[state.formato];
-    canvas.width = fmt.w; canvas.height = fmt.h;
-    var mime = pickMime();
-    if (!window.MediaRecorder || !mime){ setStatus('Este navegador não permite gravar vídeo. Tente no Chrome.'); return; }
-
-    exportando = true;
-    document.getElementById('btnExport').disabled = true;
-
-    var stream = canvas.captureStream(30);
-    var rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 14000000 });
-    var chunks = [];
-    rec.ondataavailable = function(e){ if (e.data && e.data.size) chunks.push(e.data); };
-    rec.onstop = function(){
-      var type = mime.indexOf('mp4') >= 0 ? 'video/mp4' : 'video/webm';
-      var blob = new Blob(chunks, { type: type });
-      var url = URL.createObjectURL(blob);
-      var a = document.createElement('a');
-      a.href = url;
-      a.download = (state.slug || 'video') + (type === 'video/mp4' ? '.mp4' : '.webm');
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(function(){ URL.revokeObjectURL(url); }, 5000);
-      exportando = false;
-      document.getElementById('btnExport').disabled = false;
-      setStatus('Pronto. O arquivo foi baixado.');
-      currentT = 0;
-      desenhar();
-    };
-
-    rec.start();
-    var start = performance.now();
-    setStatus('Gravando... o vídeo sai em tempo real, leva ' + m.total.toFixed(1) + 's.');
-    var tick = function(){
-      var t = (performance.now() - start) / 1000;
-      desenharQuadro(m, Math.min(t, m.total - 0.001));
-      setStatus('Gravando ' + Math.min(t, m.total).toFixed(1) + 's de ' + m.total.toFixed(1) + 's');
-      if (t >= m.total){ rec.stop(); return; }
-      requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-  }
-
-  var elRoteiro = document.getElementById('roteiro');
-  var elFormato = document.getElementById('formato');
-  var elEstilo = document.getElementById('estilo');
-  var elRitmo = document.getElementById('ritmo');
-  var elSlug = document.getElementById('slug');
-
-  elRoteiro.value = state.roteiro;
-  elFormato.value = state.formato;
-  elEstilo.value = state.estilo;
-  elRitmo.value = state.ritmo;
-  elSlug.value = state.slug;
-
-  elRoteiro.addEventListener('input', function(){ state.roteiro = elRoteiro.value; salvar(); desenhar(); });
-  elFormato.addEventListener('change', function(){ state.formato = elFormato.value; salvar(); aplicarFormato(); });
-  elEstilo.addEventListener('change', function(){ state.estilo = elEstilo.value; salvar(); desenhar(); });
-  elRitmo.addEventListener('input', function(){ state.ritmo = Number(elRitmo.value) || 1; salvar(); desenhar(); });
-  elSlug.addEventListener('input', function(){ state.slug = elSlug.value; salvar(); });
-  document.getElementById('btnExemplo').addEventListener('click', function(){
-    state.roteiro = EXEMPLO;
-    elRoteiro.value = EXEMPLO;
-    salvar();
-    desenhar();
-  });
-  document.getElementById('btnPlay').addEventListener('click', function(){ playing ? pause() : play(); });
-  document.getElementById('btnExport').addEventListener('click', exportar);
-
-  aplicarFormato();
-  setStatus('Pronto.');
-  play();
-})();
-</script>
+<script src="estudio.js"></script>
 </body>
 </html>
