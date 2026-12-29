@@ -18,6 +18,7 @@ var EXEMPLO = [
 ].join('\n\n');
 
 var state = {
+  versao: '',
   roteiro: EXEMPLO,
   formato: '16x9',
   estilo: 'auto',
@@ -31,6 +32,7 @@ var state = {
 try {
   var salvo = JSON.parse(localStorage.getItem('rnder-dinamico-2'));
   if (salvo && salvo.roteiro){
+    state.versao = salvo.versao || '';
     state.roteiro = salvo.roteiro;
     state.formato = salvo.formato || state.formato;
     state.estilo = salvo.estilo || state.estilo;
@@ -694,18 +696,51 @@ var elCDestaque = document.getElementById('cDestaque');
 var elBgModo = document.getElementById('bgModo');
 var elBgEsc = document.getElementById('bgEsc');
 var elBgFile = document.getElementById('bgFile');
+var elVersao = document.getElementById('versao');
 
-elRoteiro.value = state.roteiro;
-elFormato.value = state.formato;
-elEstilo.value = state.estilo;
-elTransicao.value = state.transicao;
-elRitmo.value = state.ritmo;
-elSlug.value = state.slug;
-elCFundo.value = state.cores.fundo;
-elCTexto.value = state.cores.texto;
-elCDestaque.value = state.cores.destaque;
-elBgModo.value = state.bg.modo;
-elBgEsc.value = state.bg.escurecer;
+function syncUI(){
+  elRoteiro.value = state.roteiro;
+  elFormato.value = state.formato;
+  elEstilo.value = state.estilo;
+  elTransicao.value = state.transicao;
+  elRitmo.value = state.ritmo;
+  elSlug.value = state.slug;
+  elCFundo.value = state.cores.fundo;
+  elCTexto.value = state.cores.texto;
+  elCDestaque.value = state.cores.destaque;
+  elBgModo.value = state.bg.modo;
+  elBgEsc.value = state.bg.escurecer;
+  if (elVersao) elVersao.textContent = state.versao ? ('projeto ' + state.versao) : '';
+}
+
+function aplicarProjeto(p, forcar){
+  if (!p || !p.versao) return;
+  if (!forcar && p.versao === state.versao) return;
+  state.versao = p.versao;
+  if (typeof p.roteiro === 'string') state.roteiro = p.roteiro;
+  if (p.formato) state.formato = p.formato;
+  if (p.estilo) state.estilo = p.estilo;
+  if (p.transicao) state.transicao = p.transicao;
+  if (typeof p.ritmo === 'number') state.ritmo = p.ritmo;
+  if (p.slug) state.slug = p.slug;
+  if (p.cores) state.cores = { fundo: p.cores.fundo || state.cores.fundo, texto: p.cores.texto || state.cores.texto, destaque: p.cores.destaque || state.cores.destaque };
+  if (p.bg){
+    if (p.bg.modo) state.bg.modo = p.bg.modo;
+    if (typeof p.bg.escurecer === 'number') state.bg.escurecer = p.bg.escurecer;
+  }
+  syncUI();
+  salvar();
+  aplicarFormato();
+  setStatus(forcar ? 'Projeto recarregado do repositório.' : 'Projeto atualizado: ' + p.versao);
+}
+
+function carregarProjeto(forcar){
+  if (typeof fetch !== 'function') return;
+  fetch('projeto.json', { cache: 'no-store' })
+    .then(function(r){ return r.ok ? r.json() : null; })
+    .then(function(p){ if (p) aplicarProjeto(p, forcar); })
+    .catch(function(){});
+}
 
 elRoteiro.addEventListener('input', function(){ state.roteiro = elRoteiro.value; salvar(); desenhar(); });
 elFormato.addEventListener('change', function(){ state.formato = elFormato.value; salvar(); aplicarFormato(); });
@@ -741,11 +776,14 @@ document.getElementById('btnExemplo').addEventListener('click', function(){
   desenhar();
 });
 
+document.getElementById('btnProjeto').addEventListener('click', function(){ carregarProjeto(true); });
 document.getElementById('btnPlay').addEventListener('click', function(){ playing ? pause() : play(); });
 document.getElementById('btnExport').addEventListener('click', exportar);
 
+syncUI();
 aplicarFormato();
 carregarBg();
 setStatus('Pronto.');
+carregarProjeto(false);
 play();
 })();

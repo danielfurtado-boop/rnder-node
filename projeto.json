@@ -1,0 +1,11 @@
+{
+  "versao": "2026-12-29.1",
+  "roteiro": "Você lembra quando a gente ficava esperando a *música favorita* tocar no rádio?\n\nEra uma questão de *sorte*. O dedo ficava parado em cima do botão, pronto pra gravar.\n\n[ilustracao:balanca lado=direita forca=0.85 esq=\"Assinatura\" drt=\"Financiamento\"] Qual pesa mais no seu bolso?\n\n[marker] E adivinha o que acontecia? *Bem no finalzinho* o locutor começava a falar.\n\n[ilustracao:barras valores=28,54,81 destaque=3 labels=2023|2024|2025] O crescimento veio junto.",
+  "formato": "16x9",
+  "estilo": "auto",
+  "transicao": "auto",
+  "ritmo": 1,
+  "slug": "meu-video",
+  "cores": { "fundo": "#0E0E12", "texto": "#FFFFFF", "destaque": "#FFC24B" },
+  "bg": { "modo": "preencher", "escurecer": 0.35 }
+}
