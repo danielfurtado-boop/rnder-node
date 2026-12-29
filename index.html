@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>rnder-node · estúdio</title>
+<style>
+  :root { --bg:#0b0b0f; --panel:#14141b; --line:#24242f; --txt:#e8e8ef; --dim:#9a9aab; --accent:#5B8CFF; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--txt); font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; }
+  header { padding:16px 24px; border-bottom:1px solid var(--line); display:flex; align-items:baseline; gap:14px; flex-wrap:wrap; }
+  header h1 { font-size:16px; margin:0; font-weight:700; letter-spacing:-0.01em; }
+  header .sub { color:var(--dim); font-size:13px; }
+  main { display:grid; grid-template-columns: 420px 1fr; min-height: calc(100vh - 56px); }
+  @media (max-width: 980px) { main { grid-template-columns: 1fr; } }
+  #editor { border-right:1px solid var(--line); padding:16px; overflow:auto; max-height: calc(100vh - 56px); }
+  @media (max-width: 980px) { #editor { max-height:none; border-right:0; border-bottom:1px solid var(--line); } }
+  .palco { padding:16px; display:flex; flex-direction:column; gap:12px; }
+  label { display:block; font-size:12px; color:var(--dim); margin:8px 0 4px; }
+  input, textarea, select { width:100%; background:#0f0f16; border:1px solid var(--line); color:var(--txt); border-radius:8px; padding:8px 10px; font:inherit; font-size:14px; }
+  textarea { resize:vertical; min-height:54px; }
+  .row { display:grid; grid-template-columns: 82px 1fr 82px; gap:8px; }
+  .card { border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:12px; background:var(--panel); }
+  .card h3 { margin:0 0 4px; font-size:13px; font-weight:600; color:var(--dim); display:flex; justify-content:space-between; align-items:center; }
+  button { background:#1d1d29; color:var(--txt); border:1px solid var(--line); border-radius:8px; padding:8px 12px; font:inherit; font-size:13px; cursor:pointer; }
+  button:hover { border-color:#3a3a4d; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+  button.ghost { background:transparent; }
+  button.x { padding:2px 7px; font-size:12px; }
+  button:disabled { opacity:.45; cursor:default; }
+  canvas { display:block; margin:0 auto; max-width:100%; max-height:70vh; border-radius:12px; border:1px solid var(--line); background:#000; width:auto; height:auto; }
+  .bar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .status { font-size:13px; color:var(--dim); }
+</style>
+</head>
+<body>
+<header>
+  <h1>rnder-node · estúdio</h1>
+  <span class="sub">edite o conteúdo, veja o preview e exporte o vídeo. Tudo no seu navegador.</span>
+</header>
+<main>
+  <section id="editor"></section>
+  <section class="palco">
+    <canvas id="tela"></canvas>
+    <div class="bar">
+      <button id="btnPlay" class="ghost">Pausar</button>
+      <button id="btnExport" class="primary">Exportar vídeo</button>
+      <button id="btnJson" class="ghost">Baixar JSON</button>
+      <span id="status" class="status"></span>
+    </div>
+    <p class="status">A exportação grava em tempo real: um vídeo de 30s leva uns 30s. O formato sai em MP4 quando o navegador permite; se não, em WebM — o YouTube aceita os dois.</p>
+  </section>
+</main>
+<script>
+(function(){
+  'use strict';
+
+  var FONT = 'Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
+  var TPL = {
+    'lista-16x9': { w:1920, h:1080, bg:'#0E0E12' },
+    'short-9x16': { w:1080, h:1920, bg:'#0A0A0F' }
+  };
+
+  var PADRAO = {
+    slug: 'meu-video',
+    template: 'lista-16x9',
+    duracaoPadrao: 6,
+    abertura: { texto: '20 apps grátis que substituem uma assinatura paga', duracao: 2.2 },
+    itens: [
+      { numero: '20', nome: 'Agents Chat', texto: 'Alternativa ao Slack em que a equipe e os agentes de IA trabalham nos mesmos canais.', duracao: 7 },
+      { numero: '17', nome: 'Voz local em português', texto: 'Modelo de voz pequeno que roda no seu computador, sem limite de caracteres.', duracao: 6.5 },
+      { numero: '12', nome: 'Gravador de tela', texto: 'Grava tela, câmera e microfone, e edita com fundo, zoom e corte.', duracao: 6 }
+    ],
+    fechamento: { texto: 'Os links estão na descrição.', duracao: 2.2 }
+  };
+
+  var CHAVE = 'rnder-node-conteudo';
+  var state;
+  try { state = JSON.parse(localStorage.getItem(CHAVE)) || JSON.parse(JSON.stringify(PADRAO)); }
+  catch (e) { state = JSON.parse(JSON.stringify(PADRAO)); }
+  if (!state || !state.itens) state = JSON.parse(JSON.stringify(PADRAO));
+
+  var canvas = document.getElementById('tela');
+  var ctx = canvas.getContext('2d');
+  var playing = false, playT0 = 0, currentT = 0, exportando = false;
+
+  function salvar(){ try { localStorage.setItem(CHAVE, JSON.stringify(state)); } catch (e) {} }
+  function round(n){ return Math.round(n * 1000) / 1000; }
+  function setStatus(s){ document.getElementById('status').textContent = s; }
+
+  function montarCenas(){
+    var cenas = [], t = 0;
+    function add(c){
+      var d = round(Number(c.duracao) || 4);
+      cenas.push({ tipo:c.tipo, inicio:round(t), duracao:d, indice:c.indice, numero:c.numero, nome:c.nome, texto:c.texto });
+      t += d;
+    }
+    if (state.abertura && state.abertura.texto) add({ tipo:'texto', texto: state.abertura.texto, duracao: state.abertura.duracao || 1.6 });
+    (state.itens || []).forEach(function(it, i){
+      add({ tipo:'item', indice:i+1, numero:it.numero, nome:it.nome, texto:it.texto, duracao: it.duracao || state.duracaoPadrao || 4 });
+    });
+    if (state.fechamento && state.fechamento.texto) add({ tipo:'texto', texto: state.fechamento.texto, duracao: state.fechamento.duracao || 1.6 });
+    return { cenas: cenas, total: round(t) };
+  }
+
+  function wrapLines(texto, maxWidth){
+    var words = String(texto == null ? '' : texto).split(/\s+/).filter(Boolean);
+    if (!words.length) return [];
+    var lines = [], cur = '';
+    for (var i = 0; i < words.length; i++){
+      var test = cur ? cur + ' ' + words[i] : words[i];
+      if (!cur || ctx.measureText(test).width <= maxWidth) cur = test;
+      else { lines.push(cur); cur = words[i]; }
+    }
+    lines.push(cur);
+    return lines;
+  }
+
+  function easeOut(p){ return 1 - Math.pow(1 - p, 2); }
+  function easeOut3(p){ return 1 - Math.pow(1 - p, 3); }
+  function anim(t, delay, dur, dist, ease){
+    var p = Math.max(0, Math.min(1, (t - delay) / dur));
+    var e = ease(p);
+    return { a: e, d: (1 - e) * dist };
+  }
+
+  function drawItemA(c, t, W, H, totalItens){
+    var padX = 140, numW = 300, gap = 72;
+    var corpoX = padX + numW + gap;
+    var corpoW = W - padX - corpoX;
+
+    ctx.font = '700 88px ' + FONT;
+    var nomeLines = wrapLines(c.nome, corpoW);
+    ctx.font = '400 44px ' + FONT;
+    var textoLines = wrapLines(c.texto, Math.min(corpoW, 1280));
+
+    var nomeLH = 88 * 1.04, textoLH = 44 * 1.34;
+    var blocoH = nomeLines.length * nomeLH + 30 + textoLines.length * textoLH;
+    var y0 = H / 2 - blocoH / 2;
+
+    var a0 = anim(t, 0, 0.26, 26, easeOut);
+    ctx.save();
+    ctx.globalAlpha = a0.a;
+    ctx.font = '800 220px ' + FONT;
+    ctx.fillStyle = '#F5C451';
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(c.numero == null ? '' : c.numero), padX + numW, H / 2 + a0.d);
+    ctx.restore();
+
+    var a1 = anim(t, 0.07, 0.26, 26, easeOut);
+    ctx.save();
+    ctx.globalAlpha = a1.a;
+    ctx.font = '700 88px ' + FONT;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    for (var i = 0; i < nomeLines.length; i++) ctx.fillText(nomeLines[i], corpoX, y0 + i * nomeLH + a1.d);
+    ctx.restore();
+
+    var a2 = anim(t, 0.14, 0.26, 26, easeOut);
+    var yTexto = y0 + nomeLines.length * nomeLH + 30;
+    ctx.save();
+    ctx.globalAlpha = a2.a;
+    ctx.font = '400 44px ' + FONT;
+    ctx.fillStyle = '#B6B6C4';
+    ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    for (var j = 0; j < textoLines.length; j++) ctx.fillText(textoLines[j], corpoX, yTexto + j * textoLH + a2.d);
+    ctx.restore();
+
+    if (totalItens){
+      var a3 = anim(t, 0.21, 0.26, 26, easeOut);
+      var label = String(c.indice).padStart(2, '0') + ' / ' + String(totalItens).padStart(2, '0');
+      ctx.save();
+      ctx.globalAlpha = a3.a;
+      ctx.font = '600 26px ' + FONT;
+      ctx.fillStyle = '#565665';
+      ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
+      ctx.fillText(label, W - padX, H - 92 + a3.d);
+      ctx.restore();
+    }
+  }
+
+  function drawCartelaA(c, t, W, H){
+    ctx.font = '800 104px ' + FONT;
+    var lines = wrapLines(c.texto, 1500);
+    var lh = 104 * 1.08;
+    var blocoH = lines.length * lh;
+    var y0 = H / 2 - blocoH / 2;
+    var a = anim(t, 0, 0.26, 26, easeOut);
+    ctx.save();
+    ctx.globalAlpha = a.a;
+    ctx.font = '800 104px ' + FONT;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    for (var i = 0; i < lines.length; i++) ctx.fillText(lines[i], W / 2, y0 + i * lh + a.d);
+    ctx.restore();
+  }
+
+  function drawItemB(c, t, W, H, totalItens){
+    var padX = 96;
+    var contentW = W - padX * 2;
+    ctx.font = '800 108px ' + FONT;
+    var nomeLines = wrapLines(c.nome, contentW);
+    ctx.font = '400 56px ' + FONT;
+    var textoLines = wrapLines(c.texto, contentW);
+
+    var numH = 300 * 0.82;
+    var nomeLH = 108 * 1.02, textoLH = 56 * 1.3;
+    var blocoH = numH + 26 + nomeLines.length * nomeLH + 30 + textoLines.length * textoLH + 64 + 12;
+    var y0 = H / 2 - blocoH / 2;
+
+    var aNum = anim(t, 0, 0.18, 44, easeOut3);
+    ctx.save();
+    ctx.globalAlpha = aNum.a;
+    ctx.font = '800 300px ' + FONT;
+    ctx.fillStyle = '#5B8CFF';
+    ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText(String(c.numero == null ? '' : c.numero), padX - aNum.d, y0);
+    ctx.restore();
+
+    if (totalItens){
+      var aCnt = anim(t, 0.05, 0.18, 44, easeOut3);
+      var label = String(c.indice).padStart(2, '0') + '/' + String(totalItens).padStart(2, '0');
+      ctx.save();
+      ctx.globalAlpha = aCnt.a;
+      ctx.font = '600 34px ' + FONT;
+      ctx.fillStyle = '#4C4C5E';
+      ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
+      ctx.fillText(label, W - padX - aCnt.d, y0 + numH);
+      ctx.restore();
+    }
+
+    var yNome = y0 + numH + 26;
+    var aNome = anim(t, 0.10, 0.18, 44, easeOut3);
+    ctx.save();
+    ctx.globalAlpha = aNome.a;
+    ctx.font = '800 108px ' + FONT;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    for (var i = 0; i < nomeLines.length; i++) ctx.fillText(nomeLines[i], padX - aNome.d, yNome + i * nomeLH);
+    ctx.restore();
+
+    var yTexto = yNome + nomeLines.length * nomeLH + 30;
+    var aTxt = anim(t, 0.15, 0.18, 44, easeOut3);
+    ctx.save();
+    ctx.globalAlpha = aTxt.a;
+    ctx.font = '400 56px ' + FONT;
+    ctx.fillStyle = '#C2C2D0';
+    ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    for (var j = 0; j < textoLines.length; j++) ctx.fillText(textoLines[j], padX - aTxt.d, yTexto + j * textoLH);
+    ctx.restore();
+
+    var yBarra = yTexto + textoLines.length * textoLH + 64;
+    var aBarra = anim(t, 0.20, 0.18, 44, easeOut3);
+    ctx.save();
+    ctx.globalAlpha = aBarra.a;
+    ctx.fillStyle = '#5B8CFF';
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(padX - aBarra.d, yBarra, 132, 12, 6);
+    else ctx.rect(padX - aBarra.d, yBarra, 132, 12);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawCartelaB(c, t, W, H){
+    ctx.font = '800 124px ' + FONT;
+    var lines = wrapLines(c.texto, W - 220);
+    var lh = 124 * 1.06;
+    var blocoH = lines.length * lh + 64 + 12;
+    var y0 = H / 2 - blocoH / 2;
+    var a = anim(t, 0, 0.18, 44, easeOut3);
+    ctx.save();
+    ctx.globalAlpha = a.a;
+    ctx.font = '800 124px ' + FONT;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    for (var i = 0; i < lines.length; i++) ctx.fillText(lines[i], W / 2, y0 + i * lh);
+    ctx.restore();
+
+    var yBarra = y0 + lines.length * lh + 64;
+    var aB = anim(t, 0.05, 0.18, 44, easeOut3);
+    ctx.save();
+    ctx.globalAlpha = aB.a;
+    ctx.fillStyle = '#5B8CFF';
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(W / 2 - 66, yBarra, 132, 12, 6);
+    else ctx.rect(W / 2 - 66, yBarra, 132, 12);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawFrame(cenas, total, t, tplName){
+    var tpl = TPL[tplName];
+    var W = tpl.w, H = tpl.h;
+    ctx.fillStyle = tpl.bg;
+    ctx.fillRect(0, 0, W, H);
+    if (!cenas.length) return;
+    var cena = cenas[cenas.length - 1];
+    for (var i = 0; i < cenas.length; i++){
+      if (t >= cenas[i].inicio && t < cenas[i].inicio + cenas[i].duracao){ cena = cenas[i]; break; }
+    }
+    var tl = t - cena.inicio;
+    var totalItens = (state.itens || []).length;
+    if (tplName === 'lista-16x9'){
+      if (cena.tipo === 'item') drawItemA(cena, tl, W, H, totalItens);
+      else drawCartelaA(cena, tl, W, H);
+    } else {
+      if (cena.tipo === 'item') drawItemB(cena, tl, W, H, totalItens);
+      else drawCartelaB(cena, tl, W, H);
+    }
+  }
+
+  function aplicarTamanho(){
+    var tpl = TPL[state.template] || TPL['lista-16x9'];
+    canvas.width = tpl.w;
+    canvas.height = tpl.h;
+    desenharAtual();
+  }
+
+  function desenharAtual(){
+    var m = montarCenas();
+    drawFrame(m.cenas, m.total, Math.min(currentT, m.total), state.template);
+  }
+
+  function loop(){
+    if (!playing) return;
+    var m = montarCenas();
+    var t = (performance.now() - playT0) / 1000;
+    if (t >= m.total){ playT0 = performance.now(); t = 0; }
+    currentT = t;
+    drawFrame(m.cenas, m.total, t, state.template);
+    requestAnimationFrame(loop);
+  }
+
+  function play(){
+    if (playing || exportando) return;
+    playing = true;
+    playT0 = performance.now() - currentT * 1000;
+    document.getElementById('btnPlay').textContent = 'Pausar';
+    requestAnimationFrame(loop);
+  }
+
+  function pause(){
+    playing = false;
+    document.getElementById('btnPlay').textContent = 'Tocar';
+  }
+
+  function h(tag, attrs){
+    var n = document.createElement(tag);
+    var a = attrs || {};
+    Object.keys(a).forEach(function(k){
+      var v = a[k];
+      if (k.indexOf('on') === 0) n.addEventListener(k.slice(2), v);
+      else if (k === 'class') n.className = v;
+      else if (k === 'style') n.setAttribute('style', v);
+      else if (k in n) n[k] = v;
+      else n.setAttribute(k, v);
+    });
+    for (var i = 2; i < arguments.length; i++){
+      var kid = arguments[i];
+      if (kid == null) continue;
+      n.appendChild(typeof kid === 'string' ? document.createTextNode(kid) : kid);
+    }
+    return n;
+  }
+
+  function blocoTexto(key, titulo){
+    if (!state[key]) state[key] = { texto:'', duracao:1.6 };
+    var c = state[key];
+    return h('div', { class:'card' },
+      h('h3', {}, titulo),
+      h('label', {}, 'Texto'),
+      h('textarea', { value: c.texto, oninput: function(e){ c.texto = e.target.value; salvar(); desenharAtual(); } }),
+      h('label', {}, 'Duração (s)'),
+      h('input', { type:'number', step:'0.1', value: c.duracao, oninput: function(e){ c.duracao = Number(e.target.value) || 1.6; salvar(); desenharAtual(); } })
+    );
+  }
+
+  function blocoItem(i){
+    var it = state.itens[i];
+    var head = h('h3', {}, 'Item ' + (i + 1));
+    head.appendChild(h('button', { class:'x ghost', onclick: function(){ state.itens.splice(i, 1); salvar(); renderEditor(); desenharAtual(); } }, 'remover'));
+    return h('div', { class:'card' },
+      head,
+      h('div', { class:'row' },
+        h('div', {}, h('label', {}, 'Número'), h('input', { value: it.numero, oninput: function(e){ it.numero = e.target.value; salvar(); desenharAtual(); } })),
+        h('div', {}, h('label', {}, 'Nome'), h('input', { value: it.nome, oninput: function(e){ it.nome = e.target.value; salvar(); desenharAtual(); } })),
+        h('div', {}, h('label', {}, 'Dur. (s)'), h('input', { type:'number', step:'0.1', value: it.duracao, oninput: function(e){ it.duracao = Number(e.target.value) || 4; salvar(); desenharAtual(); } }))
+      ),
+      h('label', {}, 'Texto'),
+      h('textarea', { value: it.texto, oninput: function(e){ it.texto = e.target.value; salvar(); desenharAtual(); } })
+    );
+  }
+
+  function renderEditor(){
+    var box = document.getElementById('editor');
+    box.innerHTML = '';
+
+    var sel = document.createElement('select');
+    [['lista-16x9', 'Lista 16:9 — horizontal'], ['short-9x16', 'Short 9:16 — vertical']].forEach(function(p){
+      var o = document.createElement('option');
+      o.value = p[0]; o.textContent = p[1];
+      sel.appendChild(o);
+    });
+    sel.value = state.template;
+    sel.onchange = function(){ state.template = sel.value; salvar(); aplicarTamanho(); };
+
+    box.appendChild(h('div', { class:'card' },
+      h('h3', {}, 'Vídeo'),
+      h('label', {}, 'Nome do arquivo (slug)'),
+      h('input', { value: state.slug, oninput: function(e){ state.slug = e.target.value; salvar(); } }),
+      h('label', {}, 'Estilo'),
+      sel,
+      h('label', {}, 'Duração padrão de cada item (s)'),
+      h('input', { type:'number', step:'0.1', value: state.duracaoPadrao, oninput: function(e){ state.duracaoPadrao = Number(e.target.value) || 4; salvar(); desenharAtual(); } })
+    ));
+
+    box.appendChild(blocoTexto('abertura', 'Abertura'));
+    (state.itens || []).forEach(function(_, i){ box.appendChild(blocoItem(i)); });
+    box.appendChild(h('button', { class:'primary', style:'width:100%;margin-bottom:12px', onclick: function(){ state.itens.push({ numero:'', nome:'Novo item', texto:'', duracao: state.duracaoPadrao }); salvar(); renderEditor(); desenharAtual(); } }, '+ Adicionar item'));
+    box.appendChild(blocoTexto('fechamento', 'Fechamento'));
+  }
+
+  function pickMime(){
+    var cands = ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+    for (var i = 0; i < cands.length; i++){
+      if (window.MediaRecorder && MediaRecorder.isTypeSupported(cands[i])) return cands[i];
+    }
+    return '';
+  }
+
+  function exportar(){
+    if (exportando) return;
+    pause();
+    exportando = true;
+    var tpl = TPL[state.template] || TPL['lista-16x9'];
+    canvas.width = tpl.w; canvas.height = tpl.h;
+    var m = montarCenas();
+    var mime = pickMime();
+    if (!window.MediaRecorder || !mime){ setStatus('Este navegador não permite gravar vídeo. Tente no Chrome.'); exportando = false; return; }
+
+    var stream = canvas.captureStream(30);
+    var rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 12000000 });
+    var chunks = [];
+    rec.ondataavailable = function(e){ if (e.data && e.data.size) chunks.push(e.data); };
+    rec.onstop = function(){
+      var type = mime.indexOf('mp4') >= 0 ? 'video/mp4' : 'video/webm';
+      var blob = new Blob(chunks, { type: type });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = (state.slug || 'video') + (type === 'video/mp4' ? '.mp4' : '.webm');
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function(){ URL.revokeObjectURL(url); }, 5000);
+      exportando = false;
+      document.getElementById('btnExport').disabled = false;
+      setStatus('Pronto. O arquivo foi baixado.');
+      currentT = 0;
+      desenharAtual();
+    };
+
+    document.getElementById('btnExport').disabled = true;
+    rec.start();
+    var t0 = performance.now();
+    setStatus('Gravando... o vídeo sai em tempo real, então leva ' + m.total.toFixed(1) + 's.');
+    var tick = function(){
+      var t = (performance.now() - t0) / 1000;
+      drawFrame(m.cenas, m.total, Math.min(t, m.total), state.template);
+      setStatus('Gravando ' + Math.min(t, m.total).toFixed(1) + 's de ' + m.total.toFixed(1) + 's');
+      if (t >= m.total){ rec.stop(); return; }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+
+  function baixarJson(){
+    var out = {
+      slug: state.slug,
+      template: state.template,
+      duracaoPadrao: state.duracaoPadrao,
+      abertura: state.abertura,
+      itens: state.itens,
+      fechamento: state.fechamento
+    };
+    var blob = new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = (state.slug || 'conteudo') + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+  }
+
+  document.getElementById('btnPlay').addEventListener('click', function(){ playing ? pause() : play(); });
+  document.getElementById('btnExport').addEventListener('click', exportar);
+  document.getElementById('btnJson').addEventListener('click', baixarJson);
+
+  renderEditor();
+  aplicarTamanho();
+  setStatus('Preview pronto.');
+  play();
+})();
+</script>
+</body>
+</html>
