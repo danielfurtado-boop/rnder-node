@@ -1,0 +1,13 @@
+{
+  "name": "rnder-node",
+  "private": true,
+  "type": "module",
+  "description": "Fábrica de vídeos animados: conteúdo em JSON, template em HTML, render em MP4 com HyperFrames.",
+  "scripts": {
+    "build": "node scripts/build.mjs --all",
+    "render": "node scripts/render.mjs"
+  },
+  "dependencies": {
+    "hyperframes": "latest"
+  }
+}
