@@ -1,0 +1,33 @@
+{
+  "slug": "exemplo-9x16",
+  "template": "short-9x16",
+  "duracaoPadrao": 2.4,
+  "abertura": {
+    "texto": "20 apps grátis no lugar de uma assinatura",
+    "duracao": 1.4
+  },
+  "itens": [
+    {
+      "numero": 20,
+      "nome": "Agents Chat",
+      "texto": "Equipe e agentes de IA nos mesmos canais.",
+      "duracao": 2.6
+    },
+    {
+      "numero": 12,
+      "nome": "Gravador de tela",
+      "texto": "Grava, edita com zoom e corte, e manda o link.",
+      "duracao": 2.6
+    },
+    {
+      "numero": 5,
+      "nome": "Melhora de imagem",
+      "texto": "Foto pequena vira imagem grande com IA.",
+      "duracao": 2.4
+    }
+  ],
+  "fechamento": {
+    "texto": "Salva pra não perder.",
+    "duracao": 1.4
+  }
+}
